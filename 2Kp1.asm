@@ -12,7 +12,7 @@ section .text
 global developer                        
 
 ;Subrutines d'assemblador que es criden des de C.
-global showNumberP1, updateBoardP1, copyMatrixP1, 
+global showNumberP1, updateBoardP1, copyMatrixP1
 global rotateMatrixLRP1, shiftNumbersLP1, addPairsLP1
 global playP1
 
@@ -231,9 +231,38 @@ showNumberP1:
    mov  rbp, rsp
    ;guardar l'estat dels registres que es modifiquen en aquesta 
    ;subrutina i que no s'utilitzen per retornar valors.
-   
-   
-   
+   push rax
+   push rbx
+   push rcx
+   push rdx
+
+   mov rax, QWORD[number]       ;num = number
+   cmp rax, 0
+   jge sn_check_max
+   xor rax, rax                 ;si num<0 -> 0
+   jmp sn_start
+sn_check_max:
+   cmp rax, 999999
+   jle sn_start
+   mov rax, 999999              ;si num>999999 -> 999999
+
+sn_start:
+   mov rcx, 6                   ;6 digits
+sn_loop:
+   mov BYTE[charac], ' '        ;charac=' '
+   cmp rax, 0
+   jle sn_print
+   xor rdx, rdx
+   mov rbx, 10
+   div rbx                      ;rax=quocient, rdx=residu
+   add dl, '0'
+   mov BYTE[charac], dl
+sn_print:
+   call gotoxyP1
+   call printchP1
+   dec DWORD[colScreen]
+   loop sn_loop
+
    sn_end: 
    ;restaurar l'estat dels registres que s'han guardat a la pila.
    pop rdx
@@ -274,11 +303,46 @@ updateBoardP1:
    mov  rbp, rsp
    ;guardar l'estat dels registres que es modifiquen en aquesta 
    ;subrutina i que no s'utilitzen per retornar valors.
-   
-   
-   
+   push rax
+   push rbx
+   push rcx
+   push rdx
+
+   mov ecx, 10                  ;rowScreenAux
+   xor rax, rax                 ;indexMat
+ub_row_loop:
+   mov edx, 17                  ;colScreenAux
+   mov ebx, DIMMATRIX
+ub_col_loop:
+   mov esi, DWORD[m+rax]
+   movsxd rsi, esi
+   mov QWORD[number], rsi
+   mov DWORD[rowScreen], ecx
+   mov DWORD[colScreen], edx
+   call showNumberP1
+   add edx, 9
+   add rax, 4
+   dec ebx
+   jnz ub_col_loop
+   add ecx, 2
+   cmp rax, SIZEMATRIX*4
+   jl ub_row_loop
+
+   mov rax, QWORD[score]
+   mov QWORD[number], rax
+   mov DWORD[rowScreen], 18
+   mov DWORD[colScreen], 35
+   call showNumberP1
+   mov DWORD[rowScreen], 18
+   mov DWORD[colScreen], 36
+   call gotoxyP1
+
    ub_end:
    ;restaurar l'estat dels registres que s'han guardat a la pila.
+   pop rdx
+   pop rcx
+   pop rbx
+   pop rax
 
    mov rsp, rbp
    pop rbp
@@ -304,11 +368,21 @@ copyMatrixP1:
    mov  rbp, rsp
    ;guardar l'estat dels registres que es modifiquen en aquesta 
    ;subrutina i que no s'utilitzen per retornar valors.
-   
-   
-   
+   push rax
+   push rbx
+
+   xor rax, rax
+cm_loop:
+   mov ebx, DWORD[mRotated+rax]
+   mov DWORD[m+rax], ebx
+   add rax, 4
+   cmp rax, SIZEMATRIX*4
+   jl cm_loop
+
    cm_end:
    ;restaurar l'estat dels registres que s'han guardat a la pila.
+   pop rbx
+   pop rax
    
    mov rsp, rbp
    pop rbp
@@ -353,11 +427,59 @@ rotateMatrixLRP1:
    mov  rbp, rsp
    ;guardar l'estat dels registres que es modifiquen en aquesta 
    ;subrutina i que no s'utilitzen per retornar valors.
-   
-   
-   
+   push rax
+   push rbx
+   push rcx
+   push rdx
+   push rsi
+   push rdi
+
+   xor ecx, ecx                 ;i
+rm_i_loop:
+   xor edx, edx                 ;j
+rm_j_loop:
+   mov eax, ecx                 ;src index = (i*4+j)*4
+   imul eax, DIMMATRIX
+   add eax, edx
+   shl eax, 2
+   movsxd rax, eax
+   mov ebx, DWORD[m+rax]
+
+   cmp BYTE[dir], 'L'
+   jne rm_right
+   mov esi, DIMMATRIX-1
+   sub esi, edx                 ;dst row = 3-j
+   mov edi, ecx                 ;dst col = i
+   jmp rm_store
+rm_right:
+   mov esi, edx                 ;dst row = j
+   mov edi, DIMMATRIX-1
+   sub edi, ecx                 ;dst col = 3-i
+rm_store:
+   mov eax, esi                 ;dst index=(row*4+col)*4
+   imul eax, DIMMATRIX
+   add eax, edi
+   shl eax, 2
+   movsxd rax, eax
+   mov DWORD[mRotated+rax], ebx
+
+   inc edx
+   cmp edx, DIMMATRIX
+   jl rm_j_loop
+   inc ecx
+   cmp ecx, DIMMATRIX
+   jl rm_i_loop
+
+   call copyMatrixP1
+
    rm_end:
    ;restaurar l'estat dels registres que s'han guardat a la pila.
+   pop rdi
+   pop rsi
+   pop rdx
+   pop rcx
+   pop rbx
+   pop rax
    
    mov rsp, rbp
    pop rbp
@@ -393,11 +515,83 @@ shiftNumbersLP1:
    mov  rbp, rsp
    ;guardar l'estat dels registres que es modifiquen en aquesta 
    ;subrutina i que no s'utilitzen per retornar valors.
-   
-   
-   
+   push rax
+   push rbx
+   push rcx
+   push rdx
+   push rsi
+
+   xor ecx, ecx                 ;i
+sh_i_loop:
+   xor edx, edx                 ;j
+sh_j_loop:
+   cmp edx, DIMMATRIX-1
+   jge sh_next_i
+   mov eax, ecx
+   imul eax, DIMMATRIX
+   add eax, edx
+   shl eax, 2
+   movsxd rax, eax
+   cmp DWORD[m+rax], 0
+   jne sh_inc_j
+
+   mov esi, edx
+   inc esi                      ;k=j+1
+sh_find_k:
+   cmp esi, DIMMATRIX
+   jge sh_inc_j
+   mov eax, ecx
+   imul eax, DIMMATRIX
+   add eax, esi
+   shl eax, 2
+   movsxd rax, eax
+   cmp DWORD[m+rax], 0
+   jne sh_move
+   inc esi
+   jmp sh_find_k
+
+sh_move:
+   mov eax, ecx                 ;idx j
+   imul eax, DIMMATRIX
+   add eax, edx
+   shl eax, 2
+   movsxd rax, eax
+   mov ebx, DWORD[m+rax]
+   mov eax, ecx                 ;idx k
+   imul eax, DIMMATRIX
+   add eax, esi
+   shl eax, 2
+   movsxd rax, eax
+   mov ebx, DWORD[m+rax]
+   mov eax, ecx                 ;idx j
+   imul eax, DIMMATRIX
+   add eax, edx
+   shl eax, 2
+   movsxd rax, eax
+   mov DWORD[m+rax], ebx
+   mov eax, ecx                 ;idx k
+   imul eax, DIMMATRIX
+   add eax, esi
+   shl eax, 2
+   movsxd rax, eax
+   mov DWORD[m+rax], 0
+   mov BYTE[state], 2
+
+sh_inc_j:
+   inc edx
+   jmp sh_j_loop
+sh_next_i:
+   inc ecx
+   cmp ecx, DIMMATRIX
+   jl sh_i_loop
+
    shn_end:
    ;restaurar l'estat dels registres que s'han guardat a la pila.
+   pop rsi
+   pop rdx
+   pop rcx
+   pop rbx
+   pop rax
    
    mov rsp, rbp
    pop rbp
@@ -436,11 +630,73 @@ addPairsLP1:
    mov  rbp, rsp
    ;guardar l'estat dels registres que es modifiquen en aquesta 
    ;subrutina i que no s'utilitzen per retornar valors.
-   
-   
-   
+   push rax
+   push rbx
+   push rcx
+   push rdx
+   push rsi
+
+   xor esi, esi                 ;p=0
+   xor ecx, ecx                 ;i
+ap_i_loop:
+   xor edx, edx                 ;j
+ap_j_loop:
+   cmp edx, DIMMATRIX-1
+   jge ap_next_i
+   mov eax, ecx                 ;idx j
+   imul eax, DIMMATRIX
+   add eax, edx
+   shl eax, 2
+   movsxd rax, eax
+   mov ebx, DWORD[m+rax]
+   test ebx, ebx
+   jz ap_inc_j
+   mov eax, ecx                 ;idx j+1
+   imul eax, DIMMATRIX
+   lea eax, [eax+edx+1]
+   shl eax, 2
+   movsxd rax, eax
+   cmp ebx, DWORD[m+rax]
+   jne ap_inc_j
+
+   shl ebx, 1
+   mov eax, ecx                 ;idx j
+   imul eax, DIMMATRIX
+   add eax, edx
+   shl eax, 2
+   movsxd rax, eax
+   mov DWORD[m+rax], ebx
+   mov eax, ecx                 ;idx j+1
+   imul eax, DIMMATRIX
+   lea eax, [eax+edx+1]
+   shl eax, 2
+   movsxd rax, eax
+   mov DWORD[m+rax], 0
+   add esi, ebx
+   add edx, 2
+   jmp ap_j_loop
+
+ap_inc_j:
+   inc edx
+   jmp ap_j_loop
+ap_next_i:
+   inc ecx
+   cmp ecx, DIMMATRIX
+   jl ap_i_loop
+
+   test esi, esi
+   jle ap_end
+   movsxd rax, esi
+   add QWORD[score], rax
+   mov BYTE[state], 2
+
    ap_end:                         
    ;restaurar l'estat dels registres que s'han guardat a la pila.
+   pop rsi
+   pop rdx
+   pop rcx
+   pop rbx
+   pop rax
 
    mov rsp, rbp
    pop rbp
@@ -499,7 +755,6 @@ playP1:
    mov  rbp, rsp
    ;guardar l'estat dels registres que es modifiquen en aquesta 
    ;subrutina i que no s'utilitzen per retornar valors.
-   push rax
    
    mov BYTE[state], 1         ;state = 1;    
    
@@ -584,7 +839,6 @@ playP1:
    
    playP1_End:
    ;restaurar l'estat dels registres que s'han guardat a la pila.
-   pop rax
    
    mov rsp, rbp
    pop rbp
