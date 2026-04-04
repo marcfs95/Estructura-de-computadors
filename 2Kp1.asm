@@ -15,6 +15,8 @@ global developer
 global showNumberP1, updateBoardP1, copyMatrixP1
 global rotateMatrixLRP1, shiftNumbersLP1, addPairsLP1
 global playP1
+; Nota: copyMatrixP1 surt dins sa llista global sense cap coma rara
+; afegida al nom (tipus "copyMatrixP1,") perquè NASM dona warning.
 
 ;Variables globales definides en C.
 extern rowScreen, colScreen, charac, state
@@ -236,26 +238,26 @@ showNumberP1:
    push rcx
    push rdx
 
-   mov rax, QWORD[number]       ;num = number
+   mov rax, QWORD[number] ;agaf es número que toca mostrar
    cmp rax, 0
    jge sn_check_max
-   xor rax, rax                 ;si num<0 -> 0
+   xor rax, rax      ;si surt negatiu, el deixam a 0
    jmp sn_start
 sn_check_max:
    cmp rax, 999999
    jle sn_start
-   mov rax, 999999              ;si num>999999 -> 999999
+   mov rax, 999999 ;si puja massa, el deixam clavat a 999999
 
 sn_start:
-   mov rcx, 6                   ;6 digits
+   mov rcx, 6 ;aquí feim 6 dígits fixes
 sn_loop:
-   mov BYTE[charac], ' '        ;charac=' '
+   mov BYTE[charac], ' '   ;d'entrada posam espai
    cmp rax, 0
    jle sn_print
    xor rdx, rdx
    mov rbx, 10
-   div rbx                      ;rax=quocient, rdx=residu
-   add dl, '0'
+   div rbx  ;divisió normal, queda quocient i residu
+   add dl, '0' ;convertim a ASCII
    mov BYTE[charac], dl
 sn_print:
    call gotoxyP1
@@ -308,23 +310,23 @@ updateBoardP1:
    push rcx
    push rdx
 
-   mov ecx, 10                  ;rowScreenAux
-   xor rax, rax                 ;indexMat
+   mov ecx, 10      ;fila inicial des tauler
+   xor rax, rax   ;índex lineal de sa matriu
 ub_row_loop:
-   mov edx, 17                  ;colScreenAux
+   mov edx, 17 ;primera columna que es veu
    mov ebx, DIMMATRIX
 ub_col_loop:
-   mov esi, DWORD[m+rax]
+   mov esi, DWORD[m+rax] ;valor actual de m
    movsxd rsi, esi
    mov QWORD[number], rsi
    mov DWORD[rowScreen], ecx
    mov DWORD[colScreen], edx
    call showNumberP1
-   add edx, 9
-   add rax, 4
+   add edx, 9   ;següent casella per pantalla
+   add rax, 4 ;següent int (4 bytes)
    dec ebx
    jnz ub_col_loop
-   add ecx, 2
+   add ecx, 2 ;baixam a sa següent fila visual
    cmp rax, SIZEMATRIX*4
    jl ub_row_loop
 
@@ -371,10 +373,10 @@ copyMatrixP1:
    push rax
    push rbx
 
-   xor rax, rax
+   xor rax, rax ;començam per s'inici de ses dues matrius
 cm_loop:
-   mov ebx, DWORD[mRotated+rax]
-   mov DWORD[m+rax], ebx
+   mov ebx, DWORD[mRotated+rax] ;llegim de sa rotada
+   mov DWORD[m+rax], ebx ;i ho passam a sa principal
    add rax, 4
    cmp rax, SIZEMATRIX*4
    jl cm_loop
@@ -434,34 +436,34 @@ rotateMatrixLRP1:
    push rsi
    push rdi
 
-   xor ecx, ecx                 ;i
+   xor ecx, ecx ;i = fila
 rm_i_loop:
-   xor edx, edx                 ;j
+   xor edx, edx  ;j = columna
 rm_j_loop:
-   mov eax, ecx                 ;src index = (i*4+j)*4
+   mov eax, ecx ;index origen
    imul eax, DIMMATRIX
    add eax, edx
    shl eax, 2
    movsxd rax, eax
-   mov ebx, DWORD[m+rax]
+   mov ebx, DWORD[m+rax] ;valor que rotam
 
    cmp BYTE[dir], 'L'
    jne rm_right
    mov esi, DIMMATRIX-1
-   sub esi, edx                 ;dst row = 3-j
-   mov edi, ecx                 ;dst col = i
+   sub esi, edx ;si anam a s'esquerra: fila destí = 3-j
+   mov edi, ecx  ;columna destí = i
    jmp rm_store
 rm_right:
-   mov esi, edx                 ;dst row = j
+   mov esi, edx ;si anam a sa dreta: fila destí = j
    mov edi, DIMMATRIX-1
-   sub edi, ecx                 ;dst col = 3-i
+   sub edi, ecx ;columna destí = 3-i
 rm_store:
-   mov eax, esi                 ;dst index=(row*4+col)*4
+   mov eax, esi ;càlcul de s'índex destí
    imul eax, DIMMATRIX
    add eax, edi
    shl eax, 2
    movsxd rax, eax
-   mov DWORD[mRotated+rax], ebx
+   mov DWORD[mRotated+rax], ebx ;ho guardam dins mRotated
 
    inc edx
    cmp edx, DIMMATRIX
@@ -521,9 +523,9 @@ shiftNumbersLP1:
    push rdx
    push rsi
 
-   xor ecx, ecx                 ;i
+   xor ecx, ecx ;i = fila
 sh_i_loop:
-   xor edx, edx                 ;j
+   xor edx, edx ;j = columna
 sh_j_loop:
    cmp edx, DIMMATRIX-1
    jge sh_next_i
@@ -536,7 +538,7 @@ sh_j_loop:
    jne sh_inc_j
 
    mov esi, edx
-   inc esi                      ;k=j+1
+   inc esi ;k cercarà cap a sa dreta
 sh_find_k:
    cmp esi, DIMMATRIX
    jge sh_inc_j
@@ -556,7 +558,7 @@ sh_move:
    add eax, edx
    shl eax, 2
    movsxd rax, eax
-   mov ebx, DWORD[m+rax]
+   mov ebx, DWORD[m+rax] ;valor trobat diferent de zero
    mov eax, ecx                 ;idx k
    imul eax, DIMMATRIX
    add eax, esi
@@ -574,8 +576,8 @@ sh_move:
    add eax, esi
    shl eax, 2
    movsxd rax, eax
-   mov DWORD[m+rax], 0
-   mov BYTE[state], 2
+   mov DWORD[m+rax], 0 ;sa posició antiga queda buida
+   mov BYTE[state], 2  ;hem fet moviment
 
 sh_inc_j:
    inc edx
@@ -636,10 +638,10 @@ addPairsLP1:
    push rdx
    push rsi
 
-   xor esi, esi                 ;p=0
-   xor ecx, ecx                 ;i
+   xor esi, esi ;p = punts guanyats dins aquesta passada
+   xor ecx, ecx ;i = fila
 ap_i_loop:
-   xor edx, edx                 ;j
+   xor edx, edx ;j = columna
 ap_j_loop:
    cmp edx, DIMMATRIX-1
    jge ap_next_i
@@ -648,7 +650,7 @@ ap_j_loop:
    add eax, edx
    shl eax, 2
    movsxd rax, eax
-   mov ebx, DWORD[m+rax]
+   mov ebx, DWORD[m+rax] ;valor actual
    test ebx, ebx
    jz ap_inc_j
    mov eax, ecx                 ;idx j+1
@@ -659,7 +661,7 @@ ap_j_loop:
    cmp ebx, DWORD[m+rax]
    jne ap_inc_j
 
-   shl ebx, 1
+   shl ebx, 1 ;fusionam, queda x2
    mov eax, ecx                 ;idx j
    imul eax, DIMMATRIX
    add eax, edx
@@ -672,7 +674,7 @@ ap_j_loop:
    shl eax, 2
    movsxd rax, eax
    mov DWORD[m+rax], 0
-   add esi, ebx
+   add esi, ebx ;sumam es punts de sa fusió
    add edx, 2
    jmp ap_j_loop
 
@@ -755,6 +757,9 @@ playP1:
    mov  rbp, rsp
    ;guardar l'estat dels registres que es modifiquen en aquesta 
    ;subrutina i que no s'utilitzen per retornar valors.
+   ;IMPORTANT: aquí NO feim push/pop de rax.
+   ;Ho deixam així perquè amb push/pop de rax en aquesta rutina
+   ;ens estava donant problemes en execució.
    
    mov BYTE[state], 1         ;state = 1;    
    
