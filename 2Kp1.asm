@@ -12,11 +12,9 @@ section .text
 global developer                        
 
 ;Subrutines d'assemblador que es criden des de C.
-global showNumberP1, updateBoardP1, copyMatrixP1
+global showNumberP1, updateBoardP1, copyMatrixP1;, Eliminam sa coma perquè NASM dona warning
 global rotateMatrixLRP1, shiftNumbersLP1, addPairsLP1
 global playP1
-; Nota: copyMatrixP1 surt dins sa llista global sense cap coma rara
-; afegida al nom (tipus "copyMatrixP1,") perquè NASM dona warning.
 
 ;Variables globales definides en C.
 extern rowScreen, colScreen, charac, state
@@ -238,22 +236,22 @@ showNumberP1:
    push rcx
    push rdx
 
-   ;PAS 1: agaf es número de sa variable global.
-   mov rax, QWORD[number] ;agaf es número que toca mostrar
+   ;Passa 1: agafam es número de sa variable global.
+   mov rax, QWORD[number] ;agafam es número que toca mostrar
    cmp rax, 0
    jge sn_check_max
-   xor rax, rax      ;si surt negatiu, el deixam a 0
+   xor rax, rax ;si surt negatiu, ho deixam a mínim a 0
    jmp sn_start
 sn_check_max:
    cmp rax, 999999
    jle sn_start
-   mov rax, 999999 ;si puja massa, el deixam clavat a 999999
+   mov rax, 999999 ;si puja massa ho deixam com a màxim a 999999
 
 sn_start:
-   ;PAS 2: sempre volem pintar 6 posicions (amb espais si fa falta).
+   ;Passa 2: sempre volem pintar 6 posicions (amb espais si fa falta).
    mov rcx, 6 ;aquí feim 6 dígits fixes
 sn_loop:
-   ;PAS 3: per defecte posam espai, i si hi ha dígit el substituïm.
+   ;Passa 3: per defecte posam espai, i si hi ha dígit el substituïm.
    mov BYTE[charac], ' '   ;d'entrada posam espai
    cmp rax, 0
    jle sn_print
@@ -264,9 +262,9 @@ sn_loop:
    add dl, '0' ;convertim a ASCII per poder imprimir
    mov BYTE[charac], dl
 sn_print:
-   call gotoxyP1           ;col·locam cursor
-   call printchP1          ;mostram caràcter
-   dec DWORD[colScreen]    ;anam una columna cap a s'esquerra
+   call gotoxyP1  ;col·locam cursor
+   call printchP1 ;mostram caràcter
+   dec DWORD[colScreen] ;anam una columna cap a s'esquerra
    loop sn_loop
 
    sn_end: 
@@ -314,12 +312,12 @@ updateBoardP1:
    push rcx
    push rdx
 
-   ;Això és un recorregut "a mà": fila/columna de pantalla + índex lineal.
+   ;Feim un recorregut de fila/columna de pantalla + índex lineal.
    mov ecx, 10      ;fila inicial des tauler
    xor rax, rax     ;índex lineal de sa matriu
 ub_row_loop:
    mov edx, 17 ;primera columna que es veu
-   mov ebx, DIMMATRIX       ;quantes columnes queden per aquesta fila
+   mov ebx, DIMMATRIX    ;quantes columnes queden per aquesta fila
 ub_col_loop:
    mov esi, DWORD[m+rax] ;valor actual de m
    movsxd rsi, esi          ;pas de int a long (per showNumber)
@@ -329,7 +327,7 @@ ub_col_loop:
    call showNumberP1        ;pintam sa casella actual
    add edx, 9   ;següent casella per pantalla
    add rax, 4 ;següent int (4 bytes)
-   dec ebx                  ;una columna menys per processar
+   dec ebx  ;una columna menys per processar
    jnz ub_col_loop
    add ecx, 2 ;baixam a sa següent fila visual
    cmp rax, SIZEMATRIX*4
@@ -533,7 +531,7 @@ shiftNumbersLP1:
    push rdx
    push rsi
 
-   ;idea simple: si trob un 0, cerc cap a sa dreta un no-zero i el moc.
+   ;s'idea és: si trobam un 0, cercam cap a sa dreta un no-zero i ho movem.
    xor ecx, ecx ;i = fila
 sh_i_loop:
    xor edx, edx ;j = columna
@@ -545,7 +543,7 @@ sh_j_loop:
    add eax, edx
    shl eax, 2
    movsxd rax, eax
-   cmp DWORD[m+rax], 0      ;si no és zero, no hem de moure res aquí
+   cmp DWORD[m+rax], 0  ;si no és zero, no toca moure rès
    jne sh_inc_j
 
    mov esi, edx
@@ -769,9 +767,7 @@ playP1:
    mov  rbp, rsp
    ;guardar l'estat dels registres que es modifiquen en aquesta 
    ;subrutina i que no s'utilitzen per retornar valors.
-   ;IMPORTANT: aquí NO feim push/pop de rax.
-   ;Ho deixam així perquè amb push/pop de rax en aquesta rutina
-   ;ens estava donant problemes en execució.
+   ;push rax ;IMPORTANT: aquí NO feim push/pop de rax. Ho deixam així perquè amb push/pop de rax en aquesta rutina ens estava donant problemes en execució.
    
    mov BYTE[state], 1         ;state = 1;    
    
@@ -856,7 +852,8 @@ playP1:
    
    playP1_End:
    ;restaurar l'estat dels registres que s'han guardat a la pila.
-   
+   ;pop rax ;
+
    mov rsp, rbp
    pop rbp
    ret
