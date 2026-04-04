@@ -238,6 +238,7 @@ showNumberP1:
    push rcx
    push rdx
 
+   ;PAS 1: agaf es número de sa variable global.
    mov rax, QWORD[number] ;agaf es número que toca mostrar
    cmp rax, 0
    jge sn_check_max
@@ -249,20 +250,23 @@ sn_check_max:
    mov rax, 999999 ;si puja massa, el deixam clavat a 999999
 
 sn_start:
+   ;PAS 2: sempre volem pintar 6 posicions (amb espais si fa falta).
    mov rcx, 6 ;aquí feim 6 dígits fixes
 sn_loop:
+   ;PAS 3: per defecte posam espai, i si hi ha dígit el substituïm.
    mov BYTE[charac], ' '   ;d'entrada posam espai
    cmp rax, 0
    jle sn_print
    xor rdx, rdx
    mov rbx, 10
+   ;es residu (rdx) és es dígit actual (unitats, desenes, etc.)
    div rbx  ;divisió normal, queda quocient i residu
-   add dl, '0' ;convertim a ASCII
+   add dl, '0' ;convertim a ASCII per poder imprimir
    mov BYTE[charac], dl
 sn_print:
-   call gotoxyP1
-   call printchP1
-   dec DWORD[colScreen]
+   call gotoxyP1           ;col·locam cursor
+   call printchP1          ;mostram caràcter
+   dec DWORD[colScreen]    ;anam una columna cap a s'esquerra
    loop sn_loop
 
    sn_end: 
@@ -310,21 +314,22 @@ updateBoardP1:
    push rcx
    push rdx
 
+   ;Això és un recorregut "a mà": fila/columna de pantalla + índex lineal.
    mov ecx, 10      ;fila inicial des tauler
-   xor rax, rax   ;índex lineal de sa matriu
+   xor rax, rax     ;índex lineal de sa matriu
 ub_row_loop:
    mov edx, 17 ;primera columna que es veu
-   mov ebx, DIMMATRIX
+   mov ebx, DIMMATRIX       ;quantes columnes queden per aquesta fila
 ub_col_loop:
    mov esi, DWORD[m+rax] ;valor actual de m
-   movsxd rsi, esi
-   mov QWORD[number], rsi
+   movsxd rsi, esi          ;pas de int a long (per showNumber)
+   mov QWORD[number], rsi   ;guardam es valor a number
    mov DWORD[rowScreen], ecx
    mov DWORD[colScreen], edx
-   call showNumberP1
+   call showNumberP1        ;pintam sa casella actual
    add edx, 9   ;següent casella per pantalla
    add rax, 4 ;següent int (4 bytes)
-   dec ebx
+   dec ebx                  ;una columna menys per processar
    jnz ub_col_loop
    add ecx, 2 ;baixam a sa següent fila visual
    cmp rax, SIZEMATRIX*4
@@ -373,10 +378,11 @@ copyMatrixP1:
    push rax
    push rbx
 
+   ;Versió simple: copiam posició a posició i ja està.
    xor rax, rax ;començam per s'inici de ses dues matrius
 cm_loop:
    mov ebx, DWORD[mRotated+rax] ;llegim de sa rotada
-   mov DWORD[m+rax], ebx ;i ho passam a sa principal
+   mov DWORD[m+rax], ebx         ;i ho passam a sa principal
    add rax, 4
    cmp rax, SIZEMATRIX*4
    jl cm_loop
@@ -436,10 +442,12 @@ rotateMatrixLRP1:
    push rsi
    push rdi
 
+   ;ho feim en mode "doble for": i (fila) i j (columna).
    xor ecx, ecx ;i = fila
 rm_i_loop:
    xor edx, edx  ;j = columna
 rm_j_loop:
+   ;index origen = (i*4 + j)*4
    mov eax, ecx ;index origen
    imul eax, DIMMATRIX
    add eax, edx
@@ -447,6 +455,7 @@ rm_j_loop:
    movsxd rax, eax
    mov ebx, DWORD[m+rax] ;valor que rotam
 
+   ;si no és 'L', assumim rotació a sa dreta.
    cmp BYTE[dir], 'L'
    jne rm_right
    mov esi, DIMMATRIX-1
@@ -458,6 +467,7 @@ rm_right:
    mov edi, DIMMATRIX-1
    sub edi, ecx ;columna destí = 3-i
 rm_store:
+   ;index destí = (filaDest*4 + colDest)*4
    mov eax, esi ;càlcul de s'índex destí
    imul eax, DIMMATRIX
    add eax, edi
@@ -523,6 +533,7 @@ shiftNumbersLP1:
    push rdx
    push rsi
 
+   ;idea simple: si trob un 0, cerc cap a sa dreta un no-zero i el moc.
    xor ecx, ecx ;i = fila
 sh_i_loop:
    xor edx, edx ;j = columna
@@ -534,7 +545,7 @@ sh_j_loop:
    add eax, edx
    shl eax, 2
    movsxd rax, eax
-   cmp DWORD[m+rax], 0
+   cmp DWORD[m+rax], 0      ;si no és zero, no hem de moure res aquí
    jne sh_inc_j
 
    mov esi, edx
@@ -547,7 +558,7 @@ sh_find_k:
    add eax, esi
    shl eax, 2
    movsxd rax, eax
-   cmp DWORD[m+rax], 0
+   cmp DWORD[m+rax], 0      ;seguim fins trobar qualque valor útil
    jne sh_move
    inc esi
    jmp sh_find_k
@@ -570,7 +581,7 @@ sh_move:
    add eax, edx
    shl eax, 2
    movsxd rax, eax
-   mov DWORD[m+rax], ebx
+   mov DWORD[m+rax], ebx    ;col·locam es valor a sa posició buida
    mov eax, ecx                 ;idx k
    imul eax, DIMMATRIX
    add eax, esi
@@ -638,6 +649,7 @@ addPairsLP1:
    push rdx
    push rsi
 
+   ;p acumula punts guanyats només en aquesta cridada.
    xor esi, esi ;p = punts guanyats dins aquesta passada
    xor ecx, ecx ;i = fila
 ap_i_loop:
@@ -651,14 +663,14 @@ ap_j_loop:
    shl eax, 2
    movsxd rax, eax
    mov ebx, DWORD[m+rax] ;valor actual
-   test ebx, ebx
+   test ebx, ebx            ;si és 0, no pot fer parella
    jz ap_inc_j
    mov eax, ecx                 ;idx j+1
    imul eax, DIMMATRIX
    lea eax, [eax+edx+1]
    shl eax, 2
    movsxd rax, eax
-   cmp ebx, DWORD[m+rax]
+   cmp ebx, DWORD[m+rax]    ;comprovam si j i j+1 són iguals
    jne ap_inc_j
 
    shl ebx, 1 ;fusionam, queda x2
@@ -667,13 +679,13 @@ ap_j_loop:
    add eax, edx
    shl eax, 2
    movsxd rax, eax
-   mov DWORD[m+rax], ebx
+   mov DWORD[m+rax], ebx    ;a j hi deixam es doble
    mov eax, ecx                 ;idx j+1
    imul eax, DIMMATRIX
    lea eax, [eax+edx+1]
    shl eax, 2
    movsxd rax, eax
-   mov DWORD[m+rax], 0
+   mov DWORD[m+rax], 0      ;a j+1 buidam
    add esi, ebx ;sumam es punts de sa fusió
    add edx, 2
    jmp ap_j_loop
@@ -688,9 +700,9 @@ ap_next_i:
 
    test esi, esi
    jle ap_end
-   movsxd rax, esi
-   add QWORD[score], rax
-   mov BYTE[state], 2
+   movsxd rax, esi          ;convertim punts a 64 bits
+   add QWORD[score], rax    ;sumam al marcador global
+   mov BYTE[state], 2       ;marcam que hi ha hagut canvis
 
    ap_end:                         
    ;restaurar l'estat dels registres que s'han guardat a la pila.
