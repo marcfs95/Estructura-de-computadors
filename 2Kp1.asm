@@ -12,7 +12,7 @@ section .text
 global developer                        
 
 ;Subrutines d'assemblador que es criden des de C.
-global showNumberP1, updateBoardP1, copyMatrixP1, 
+global showNumberP1, updateBoardP1, copyMatrixP1
 global rotateMatrixLRP1, shiftNumbersLP1, addPairsLP1
 global playP1
 
@@ -755,7 +755,6 @@ playP1:
    mov  rbp, rsp
    ;guardar l'estat dels registres que es modifiquen en aquesta 
    ;subrutina i que no s'utilitzen per retornar valors.
-   push rax
    
    mov BYTE[state], 1         ;state = 1;    
    
@@ -840,7 +839,6 @@ playP1:
    
    playP1_End:
    ;restaurar l'estat dels registres que s'han guardat a la pila.
-   pop rax
    
    mov rsp, rbp
    pop rbp
