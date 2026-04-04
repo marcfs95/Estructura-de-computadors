@@ -1,7 +1,7 @@
 section .note.GNU-stack noalloc noexec nowrite progbits
 section .data               
 ;Canviar Nom i Cognom per les vostres dades.
-developer db "_Nom_ _Cognom1_",0
+developer db "_Marc_ _Frau_",0
 
 ;Constants que també estan definides en C.
 DIMMATRIX    equ 4      
