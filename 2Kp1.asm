@@ -812,7 +812,7 @@ playP1:
    mov  rbp, rsp
    ;guardar l'estat dels registres que es modifiquen en aquesta
    ;subrutina i que no s'utilitzen per retornar valors.
-   ;push rax ;IMPORTANT: aquí NO feim push/pop de rax. Ho deixam així perquè amb push/pop de rax en aquesta rutina ens estava donant problemes en execució.
+   push rax
 
    mov BYTE[state], 1         ;state = 1;
 
@@ -897,7 +897,7 @@ playP1:
 
    playP1_End:
    ;restaurar l'estat dels registres que s'han guardat a la pila.
-   ;pop rax ;
+   pop rax ;
 
    mov rsp, rbp
    pop rbp
