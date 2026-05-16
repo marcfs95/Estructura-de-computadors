@@ -544,6 +544,7 @@ cm_end:
 rotateMatrixLRP2:
    push rbp
    mov  rbp, rsp
+   sub  rsp, SIZEMATRIX*4
 
    ; Guardam registres.
    push rax
@@ -606,7 +607,7 @@ rm_store:
    shl eax, 2
    movsxd rax, eax
 
-   mov DWORD [mUndo + rax], ebx
+   mov DWORD [rbp - SIZEMATRIX*4 + rax], ebx
 
    inc edx
    cmp edx, DIMMATRIX
@@ -616,9 +617,9 @@ rm_store:
    cmp ecx, DIMMATRIX
    jl rm_i_loop
 
-   ; Copiam mUndo -> m
+   ; Copiam matriu temporal local -> m
    mov rdi, r8
-   mov rsi, mUndo
+   lea rsi, [rbp - SIZEMATRIX*4]
    call copyMatrixP2
 
 rm_end:
@@ -1399,4 +1400,3 @@ playP2:
    mov rsp, rbp
    pop rbp
    ret
-
